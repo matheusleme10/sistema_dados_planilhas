@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PG Manager — Painel de Dados</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0d0f12;
+    --surface: #13161b;
+    --surface2: #1a1e25;
+    --border: #252930;
+    --border2: #2e333c;
+    --accent: #00d4aa;
+    --accent2: #0099ff;
+    --danger: #ff4757;
+    --warn: #ffa502;
+    --text: #e8eaf0;
+    --text2: #8b909a;
+    --text3: #555b66;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; min-height: 100vh; }
+
+  /* LAYOUT */
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo { font-family: var(--mono); font-size: 16px; color: var(--accent); letter-spacing: -0.5px; }
+  .logo span { color: var(--text2); }
+  .connection-badge { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); font-family: var(--mono); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); }
+  .dot.connected { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .main { display: flex; flex: 1; }
+
+  /* SIDEBAR */
+  .sidebar { width: 260px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px 16px; display: flex; flex-direction: column; gap: 6px; position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; flex-shrink: 0; }
+  .sidebar-section { font-size: 10px; font-family: var(--mono); color: var(--text3); text-transform: uppercase; letter-spacing: 1px; padding: 12px 8px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 6px; cursor: pointer; color: var(--text2); transition: all 0.15s; font-size: 13px; border: 1px solid transparent; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(0,212,170,0.1); color: var(--accent); border-color: rgba(0,212,170,0.2); }
+  .nav-item .icon { font-size: 15px; width: 18px; text-align: center; }
+
+  /* CONTENT */
+  .content { flex: 1; padding: 28px 32px; overflow-y: auto; max-width: 1400px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-title { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  .page-sub { color: var(--text2); font-size: 13px; margin-bottom: 28px; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+  .card-title { font-family: var(--mono); font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-grid.cols3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 11px; color: var(--text2); font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.5px; }
+  input, select, textarea { background: var(--surface2); border: 1px solid var(--border2); color: var(--text); border-radius: 6px; padding: 9px 12px; font-size: 13px; font-family: var(--sans); outline: none; transition: border 0.15s; width: 100%; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--text3); }
+  select option { background: var(--surface2); }
+  textarea { resize: vertical; font-family: var(--mono); font-size: 12px; line-height: 1.6; }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all 0.15s; font-family: var(--sans); }
+  .btn-primary { background: var(--accent); color: #0d0f12; }
+  .btn-primary:hover { background: #00f0c0; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: rgba(255,71,87,0.15); color: var(--danger); border: 1px solid rgba(255,71,87,0.3); }
+  .btn-danger:hover { background: rgba(255,71,87,0.25); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+
+  /* ALERTS */
+  .alert { padding: 12px 16px; border-radius: 7px; font-size: 13px; margin-bottom: 16px; display: none; }
+  .alert.show { display: flex; align-items: flex-start; gap: 10px; }
+  .alert-success { background: rgba(0,212,170,0.1); border: 1px solid rgba(0,212,170,0.3); color: var(--accent); }
+  .alert-error { background: rgba(255,71,87,0.1); border: 1px solid rgba(255,71,87,0.3); color: var(--danger); }
+  .alert-warn { background: rgba(255,165,2,0.1); border: 1px solid rgba(255,165,2,0.3); color: var(--warn); }
+
+  /* SELECTOR BAR */
+  .selector-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .selector-bar label { color: var(--text2); font-size: 12px; white-space: nowrap; }
+  .selector-bar select { min-width: 160px; flex: 1; }
+  .selector-bar .sep { color: var(--border2); font-size: 18px; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { background: var(--surface2); color: var(--text2); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 14px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .empty-state { text-align: center; padding: 48px; color: var(--text3); }
+  .empty-state .big { font-size: 32px; margin-bottom: 8px; }
+
+  /* PAGINATION */
+  .pagination { display: flex; align-items: center; gap: 10px; margin-top: 16px; justify-content: flex-end; }
+  .pagination span { color: var(--text2); font-size: 12px; font-family: var(--mono); }
+
+  /* COLUMNS BUILDER */
+  .col-builder { display: flex; flex-direction: column; gap: 10px; }
+  .col-row { display: grid; grid-template-columns: 1fr 160px 100px 100px auto; gap: 10px; align-items: center; }
+  .col-row.header { font-size: 10px; color: var(--text3); font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.5px; }
+  .col-row input, .col-row select { margin: 0; }
+  .toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .toggle input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--accent); }
+  .remove-col { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 16px; padding: 4px; border-radius: 4px; transition: color 0.15s; }
+  .remove-col:hover { color: var(--danger); }
+
+  /* PASTE AREA */
+  .paste-info { background: rgba(0,153,255,0.08); border: 1px solid rgba(0,153,255,0.2); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; font-size: 13px; color: #7ec8ff; display: flex; align-items: flex-start; gap: 10px; }
+  .preview-table-wrap { max-height: 300px; overflow: auto; border-radius: 8px; border: 1px solid var(--border); margin-top: 14px; }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+  .stat-val { font-family: var(--mono); font-size: 26px; font-weight: 600; color: var(--accent); }
+  .stat-label { font-size: 12px; color: var(--text2); margin-top: 4px; }
+
+  /* SPINNER */
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.1); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* BADGE */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-family: var(--mono); }
+  .badge-green { background: rgba(0,212,170,0.15); color: var(--accent); }
+  .badge-blue { background: rgba(0,153,255,0.15); color: var(--accent2); }
+
+  /* CSV UPLOAD */
+  .drop-zone { border: 2px dashed var(--border2); border-radius: 10px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.2s; color: var(--text2); }
+  .drop-zone:hover, .drop-zone.drag { border-color: var(--accent); background: rgba(0,212,170,0.05); color: var(--accent); }
+  .drop-zone .icon { font-size: 36px; margin-bottom: 10px; }
+
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .content { padding: 16px; }
+    .form-grid { grid-template-columns: 1fr; }
+    .col-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">PG<span>//</span>Manager</div>
+    <div class="connection-badge">
+      <div class="dot" id="connDot"></div>
+      <span id="connLabel">Desconectado</span>
+    </div>
+  </header>
+  <div class="main">
+    <nav class="sidebar">
+      <div class="sidebar-section">Conexão</div>
+      <div class="nav-item active" onclick="showPage('conexao')"><span class="icon">🔌</span> Conexão</div>
+      <div class="sidebar-section">Banco</div>
+      <div class="nav-item" onclick="showPage('criar')"><span class="icon">🏗️</span> Criar Tabela</div>
+      <div class="nav-item" onclick="showPage('inserir')"><span class="icon">📋</span> Inserir Dados</div>
+      <div class="nav-item" onclick="showPage('importar')"><span class="icon">📂</span> Importar CSV</div>
+      <div class="nav-item" onclick="showPage('visualizar')"><span class="icon">📊</span> Visualizar Dados</div>
+    </nav>
+    <div class="content">
+
+      <!-- CONEXÃO -->
+      <div class="page active" id="page-conexao">
+        <div class="page-title">Conexão PostgreSQL</div>
+        <div class="page-sub">Configure a conexão com seu banco de dados</div>
+        <div class="card">
+          <div class="card-title">Credenciais</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Host</label>
+              <input id="cfg-host" placeholder="localhost ou IP do servidor" value=""/>
+            </div>
+            <div class="form-group">
+              <label>Porta</label>
+              <input id="cfg-port" placeholder="5432" value="5432" type="number"/>
+            </div>
+            <div class="form-group">
+              <label>Usuário</label>
+              <input id="cfg-user" placeholder="postgres"/>
+            </div>
+            <div class="form-group">
+              <label>Senha</label>
+              <input id="cfg-pass" type="password" placeholder="••••••••"/>
+            </div>
+            <div class="form-group">
+              <label>Database</label>
+              <input id="cfg-db" placeholder="nome do banco"/>
+            </div>
+            <div class="form-group" style="justify-content:flex-end;padding-top:8px">
+              <label><input type="checkbox" id="cfg-ssl" style="width:auto;margin-right:6px"/>Usar SSL</label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="testarConexao()">🔌 Testar Conexão</button>
+          </div>
+        </div>
+        <div class="alert alert-success" id="alert-conn-ok">✅ Conexão estabelecida com sucesso!</div>
+        <div class="alert alert-error" id="alert-conn-err"></div>
+        <div class="card" id="card-api" style="margin-top:0">
+          <div class="card-title">URL da API (Backend)</div>
+          <div class="form-group">
+            <label>URL do servidor backend</label>
+            <input id="cfg-api" placeholder="https://seu-backend.railway.app" value="http://localhost:3001"/>
+          </div>
+          <div class="page-sub" style="margin-top:8px;margin-bottom:0;font-size:12px">
+            💡 No Railway, esta URL é gerada automaticamente após o deploy. Para desenvolvimento local, use <code style="color:var(--accent)">http://localhost:3001</code>
+          </div>
+        </div>
+      </div>
+
+      <!-- CRIAR TABELA -->
+      <div class="page" id="page-criar">
+        <div class="page-title">Criar Tabela</div>
+        <div class="page-sub">Crie uma nova tabela no schema selecionado</div>
+        <div class="selector-bar">
+          <label>Schema:</label>
+          <select id="criar-schema" onchange="carregarTabelas('criar')"></select>
+          <div class="sep">›</div>
+          <input id="criar-tabela-nome" placeholder="Nome da nova tabela" style="flex:1;min-width:160px"/>
+        </div>
+        <div class="card">
+          <div class="card-title">Colunas da tabela</div>
+          <div class="col-builder">
+            <div class="col-row header">
+              <span>Nome da coluna</span><span>Tipo</span><span>NOT NULL</span><span>Primary Key</span><span></span>
+            </div>
+            <div id="colunas-builder"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="addColuna()">+ Adicionar coluna</button>
+            <button class="btn btn-primary" onclick="criarTabela()">🏗️ Criar Tabela</button>
+          </div>
+        </div>
+        <div class="alert alert-success" id="alert-criar-ok"></div>
+        <div class="alert alert-error" id="alert-criar-err"></div>
+      </div>
+
+      <!-- INSERIR DADOS -->
+      <div class="page" id="page-inserir">
+        <div class="page-title">Inserir Dados em Massa</div>
+        <div class="page-sub">Cole dados diretamente do Excel ou Google Sheets — várias linhas de uma vez</div>
+        <div class="selector-bar">
+          <label>Schema:</label>
+          <select id="ins-schema" onchange="carregarTabelas('ins')"></select>
+          <div class="sep">›</div>
+          <label>Tabela:</label>
+          <select id="ins-tabela" onchange="carregarColunasInserir()"></select>
+          <button class="btn btn-secondary" onclick="carregarColunasInserir()">↻ Recarregar</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Colunas disponíveis</div>
+          <div id="ins-colunas-lista" style="color:var(--text2);font-size:13px">Selecione uma tabela acima</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Colar dados</div>
+          <div class="paste-info">
+            📋 <div><strong>Como usar:</strong> Copie as linhas do Excel/Google Sheets (sem cabeçalho) e cole na área abaixo. Os dados precisam estar na mesma ordem das colunas listadas acima. Você pode colar milhares de linhas de uma vez.</div>
+          </div>
+          <div class="form-group">
+            <label>Área de colagem (Tab separado, igual ao Excel)</label>
+            <textarea id="ins-paste" rows="10" placeholder="Cole aqui os dados copiados do Excel ou Google Sheets...&#10;João&#9;joao@email.com&#9;1500&#10;Maria&#9;maria@email.com&#9;2300" oninput="previewDados()"></textarea>
+          </div>
+          <div id="ins-preview-wrap"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-inserir" onclick="inserirDados()">📤 Enviar para o Banco</button>
+            <button class="btn btn-secondary" onclick="document.getElementById('ins-paste').value='';document.getElementById('ins-preview-wrap').innerHTML=''">🗑️ Limpar</button>
+            <span id="ins-count" style="color:var(--text2);font-size:12px;font-family:var(--mono)"></span>
+          </div>
+        </div>
+        <div class="alert alert-success" id="alert-ins-ok"></div>
+        <div class="alert alert-error" id="alert-ins-err"></div>
+        <div class="alert alert-warn" id="alert-ins-warn"></div>
+      </div>
+
+      <!-- IMPORTAR CSV -->
+      <div class="page" id="page-importar">
+        <div class="page-title">Importar CSV</div>
+        <div class="page-sub">Importe arquivos CSV para uma tabela existente</div>
+        <div class="selector-bar">
+          <label>Schema:</label>
+          <select id="csv-schema" onchange="carregarTabelas('csv')"></select>
+          <div class="sep">›</div>
+          <label>Tabela:</label>
+          <select id="csv-tabela" onchange="carregarColunasCsv()"></select>
+        </div>
+        <div class="card">
+          <div class="card-title">Configurações do CSV</div>
+          <div class="form-grid cols3">
+            <div class="form-group">
+              <label>Separador</label>
+              <select id="csv-sep">
+                <option value=",">, (vírgula)</option>
+                <option value=";">; (ponto e vírgula)</option>
+                <option value="&#9;">Tab</option>
+                <option value="|">| (pipe)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Primeira linha é cabeçalho?</label>
+              <select id="csv-header">
+                <option value="1">Sim</option>
+                <option value="0">Não</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Encoding</label>
+              <select id="csv-enc">
+                <option value="UTF-8">UTF-8</option>
+                <option value="ISO-8859-1">ISO-8859-1 (Latin)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Arquivo CSV</div>
+          <div class="drop-zone" id="drop-zone" onclick="document.getElementById('csv-file').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+            <div class="icon">📂</div>
+            <div>Clique para selecionar ou arraste o arquivo CSV aqui</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:6px">Suporta arquivos grandes (56k+ linhas)</div>
+          </div>
+          <input type="file" id="csv-file" accept=".csv,.txt" style="display:none" onchange="handleCsvFile(this)"/>
+          <div id="csv-preview-wrap" style="margin-top:16px"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-csv" onclick="importarCsv()" disabled>📤 Importar para o Banco</button>
+            <span id="csv-status" style="color:var(--text2);font-size:12px;font-family:var(--mono)"></span>
+          </div>
+        </div>
+        <div class="alert alert-success" id="alert-csv-ok"></div>
+        <div class="alert alert-error" id="alert-csv-err"></div>
+      </div>
+
+      <!-- VISUALIZAR -->
+      <div class="page" id="page-visualizar">
+        <div class="page-title">Visualizar Dados</div>
+        <div class="page-sub">Explore os dados das suas tabelas</div>
+        <div class="selector-bar">
+          <label>Schema:</label>
+          <select id="vis-schema" onchange="carregarTabelas('vis')"></select>
+          <div class="sep">›</div>
+          <label>Tabela:</label>
+          <select id="vis-tabela"></select>
+          <button class="btn btn-primary" onclick="carregarDados()">🔍 Carregar</button>
+        </div>
+        <div id="vis-stats" class="stats-row" style="display:none"></div>
+        <div id="vis-table-wrap"></div>
+        <div class="pagination" id="vis-pagination" style="display:none">
+          <button class="btn btn-secondary" id="btn-prev" onclick="mudarPagina(-1)">← Anterior</button>
+          <span id="pag-info"></span>
+          <button class="btn btn-secondary" id="btn-next" onclick="mudarPagina(1)">Próxima →</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== STATE =====
+let config = {};
+let paginaAtual = 1;
+let totalRegistros = 0;
+let colunasInserir = [];
+let csvDados = [];
+let csvColunas = [];
+
+// ===== UTILS =====
+function apiUrl() { return document.getElementById('cfg-api').value.replace(/\/$/, ''); }
+function getConfig() {
+  return {
+    host: document.getElementById('cfg-host').value,
+    port: parseInt(document.getElementById('cfg-port').value) || 5432,
+    user: document.getElementById('cfg-user').value,
+    password: document.getElementById('cfg-pass').value,
+    database: document.getElementById('cfg-db').value,
+    ssl: document.getElementById('cfg-ssl').checked,
+  };
+}
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 6000);
+}
+function showAlertHtml(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 8000);
+}
+function hideAlert(id) { document.getElementById(id)?.classList.remove('show'); }
+
+async function api(endpoint, body) {
+  const res = await fetch(apiUrl() + endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...getConfig(), ...body })
+  });
+  return res.json();
+}
+
+// ===== NAV =====
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick')?.includes(name)) n.classList.add('active');
+  });
+  if (name !== 'conexao' && isConnected()) {
+    carregarSchemas(name);
+  }
+}
+
+function isConnected() { return document.getElementById('connDot').classList.contains('connected'); }
+
+// ===== CONEXÃO =====
+async function testarConexao() {
+  hideAlert('alert-conn-ok'); hideAlert('alert-conn-err');
+  try {
+    const r = await api('/api/testar-conexao', {});
+    if (r.ok) {
+      document.getElementById('connDot').classList.add('connected');
+      document.getElementById('connLabel').textContent = getConfig().database + '@' + getConfig().host;
+      document.getElementById('alert-conn-ok').classList.add('show');
+    } else {
+      showAlert('alert-conn-err', '❌ ' + r.erro);
+    }
+  } catch(e) {
+    showAlert('alert-conn-err', '❌ Não foi possível conectar à API. Verifique se o backend está rodando.');
+  }
+}
+
+// ===== SCHEMAS =====
+async function carregarSchemas(contexto) {
+  const prefixos = { criar: 'criar', ins: 'ins', csv: 'csv', vis: 'vis' };
+  const sel = document.getElementById(prefixos[contexto] + '-schema');
+  if (!sel) return;
+  const r = await api('/api/schemas', {});
+  if (Array.isArray(r)) {
+    sel.innerHTML = r.map(s => `<option>${s}</option>`).join('');
+    carregarTabelas(contexto);
+  }
+}
+
+async function carregarTabelas(contexto) {
+  const maps = { criar: 'criar', ins: 'ins', csv: 'csv', vis: 'vis' };
+  const pre = maps[contexto];
+  const schemaSel = document.getElementById(pre + '-schema');
+  const tabelaSel = document.getElementById(pre + '-tabela');
+  if (!schemaSel) return;
+  const schema = schemaSel.value;
+  const r = await api('/api/tabelas', { schema });
+  if (Array.isArray(r) && tabelaSel) {
+    tabelaSel.innerHTML = r.map(t => `<option>${t}</option>`).join('');
+  }
+}
+
+// ===== CRIAR TABELA =====
+const tiposSQL = ['TEXT','VARCHAR(255)','INTEGER','BIGINT','NUMERIC','DECIMAL','BOOLEAN','DATE','TIMESTAMP','JSONB','UUID','SERIAL','BIGSERIAL'];
+
+function addColuna(nome='', tipo='TEXT', notNull=false, pk=false) {
+  const builder = document.getElementById('colunas-builder');
+  const row = document.createElement('div');
+  row.className = 'col-row';
+  row.innerHTML = `
+    <input placeholder="nome_coluna" value="${nome}" class="col-nome"/>
+    <select class="col-tipo">${tiposSQL.map(t=>`<option${t===tipo?' selected':''}>${t}</option>`).join('')}</select>
+    <label class="toggle"><input type="checkbox" class="col-notnull"${notNull?' checked':''}/> NOT NULL</label>
+    <label class="toggle"><input type="checkbox" class="col-pk"${pk?' checked':''}/> PK</label>
+    <button class="remove-col" onclick="this.closest('.col-row').remove()">✕</button>
+  `;
+  builder.appendChild(row);
+}
+
+// Inicializa com colunas padrão
+addColuna('id','SERIAL',false,true);
+addColuna('criado_em','TIMESTAMP',false,false);
+
+async function criarTabela() {
+  const schema = document.getElementById('criar-schema').value;
+  const tabela = document.getElementById('criar-tabela-nome').value.trim();
+  if (!tabela) return showAlert('alert-criar-err', '❌ Digite o nome da tabela.');
+  const colunas = [...document.querySelectorAll('#colunas-builder .col-row')].map(row => ({
+    nome: row.querySelector('.col-nome').value.trim(),
+    tipo: row.querySelector('.col-tipo').value,
+    notNull: row.querySelector('.col-notnull').checked,
+    primary: row.querySelector('.col-pk').checked,
+  })).filter(c => c.nome);
+  if (!colunas.length) return showAlert('alert-criar-err', '❌ Adicione pelo menos uma coluna.');
+  const r = await api('/api/criar-tabela', { schema, tabela, colunas });
+  if (r.ok) showAlert('alert-criar-ok', `✅ Tabela "${schema}"."${tabela}" criada com sucesso!`);
+  else showAlert('alert-criar-err', '❌ ' + r.erro);
+}
+
+// ===== INSERIR =====
+async function carregarColunasInserir() {
+  const schema = document.getElementById('ins-schema').value;
+  const tabela = document.getElementById('ins-tabela').value;
+  if (!schema || !tabela) return;
+  const r = await api('/api/colunas', { schema, tabela });
+  if (Array.isArray(r)) {
+    colunasInserir = r.map(c => c.column_name);
+    const lista = document.getElementById('ins-colunas-lista');
+    lista.innerHTML = r.map((c,i) => `
+      <span class="badge badge-blue" style="margin:3px;display:inline-flex;gap:6px;align-items:center;">
+        <span style="color:var(--text2);font-size:10px">${i+1}.</span> ${c.column_name}
+        <span style="color:var(--text3);font-size:10px">${c.data_type}</span>
+      </span>
+    `).join('');
+    document.getElementById('ins-paste').placeholder = `Cole aqui os dados (${colunasInserir.length} colunas na ordem acima)\n` +
+      colunasInserir.slice(0,4).join('\t') + '\n' +
+      colunasInserir.slice(0,4).map(()=>'...').join('\t');
+  }
+}
+
+function previewDados() {
+  const text = document.getElementById('ins-paste').value.trim();
+  if (!text || !colunasInserir.length) return;
+  const linhas = text.split('\n').filter(l => l.trim()).map(l => l.split('\t'));
+  const count = linhas.length;
+  document.getElementById('ins-count').textContent = `${count} linha(s) detectada(s)`;
+
+  // Preview das primeiras 5 linhas
+  const preview = linhas.slice(0,5);
+  const wrap = document.getElementById('ins-preview-wrap');
+  wrap.innerHTML = `
+    <div style="font-size:11px;color:var(--text3);margin-bottom:6px;font-family:var(--mono)">PREVIEW (primeiras ${preview.length} de ${count} linhas)</div>
+    <div class="preview-table-wrap">
+      <table>
+        <thead><tr>${colunasInserir.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${preview.map(l=>`<tr>${colunasInserir.map((_,i)=>`<td>${l[i]??''}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function inserirDados() {
+  const schema = document.getElementById('ins-schema').value;
+  const tabela = document.getElementById('ins-tabela').value;
+  const text = document.getElementById('ins-paste').value.trim();
+  if (!text) return showAlert('alert-ins-err', '❌ Cole os dados antes de enviar.');
+  if (!colunasInserir.length) return showAlert('alert-ins-err', '❌ Carregue as colunas da tabela primeiro.');
+
+  const linhas = text.split('\n').filter(l => l.trim()).map(l => {
+    const vals = l.split('\t');
+    const obj = {};
+    colunasInserir.forEach((col, i) => { obj[col] = vals[i] ?? null; });
+    return obj;
+  });
+
+  const btn = document.getElementById('btn-inserir');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Enviando...';
+
+  // Envia em lotes de 500
+  let totalInseridos = 0;
+  let todosErros = [];
+  const LOTE = 500;
+  for (let i = 0; i < linhas.length; i += LOTE) {
+    const lote = linhas.slice(i, i + LOTE);
+    const r = await api('/api/inserir', { schema, tabela, colunas: colunasInserir, linhas: lote });
+    if (r.erro) { showAlert('alert-ins-err', '❌ ' + r.erro); break; }
+    totalInseridos += r.inseridos || 0;
+    todosErros = todosErros.concat(r.erros || []);
+    btn.innerHTML = `<span class="spinner"></span> ${totalInseridos}/${linhas.length}...`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '📤 Enviar para o Banco';
+
+  if (todosErros.length === 0) {
+    showAlert('alert-ins-ok', `✅ ${totalInseridos} registros inseridos com sucesso!`);
+    document.getElementById('ins-paste').value = '';
+    document.getElementById('ins-preview-wrap').innerHTML = '';
+    document.getElementById('ins-count').textContent = '';
+  } else {
+    showAlertHtml('alert-ins-warn', `⚠️ ${totalInseridos} inseridos, ${todosErros.length} erros. Primeiros erros: ${todosErros.slice(0,3).map(e=>e.erro).join('; ')}`);
+  }
+}
+
+// ===== CSV =====
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file) processarArquivo(file);
+}
+function handleCsvFile(input) { if (input.files[0]) processarArquivo(input.files[0]); }
+
+function processarArquivo(file) {
+  const enc = document.getElementById('csv-enc').value;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = e.target.result;
+    const sep = document.getElementById('csv-sep').value;
+    const temHeader = document.getElementById('csv-header').value === '1';
+    const linhas = text.split('\n').filter(l => l.trim());
+    let inicio = 0;
+    if (temHeader) { csvColunas = linhas[0].split(sep).map(c => c.trim().replace(/^"|"$/g,'')); inicio = 1; }
+    else { csvColunas = carregarColunasCsvNomes(); }
+    csvDados = linhas.slice(inicio).map(l => {
+      const vals = l.split(sep).map(v => v.trim().replace(/^"|"$/g,''));
+      const obj = {};
+      csvColunas.forEach((col,i) => { obj[col] = vals[i] ?? null; });
+      return obj;
+    });
+    const wrap = document.getElementById('csv-preview-wrap');
+    const prev = csvDados.slice(0,5);
+    wrap.innerHTML = `
+      <div style="font-size:12px;color:var(--accent);font-family:var(--mono);margin-bottom:8px">✅ ${csvDados.length} linhas carregadas — ${file.name}</div>
+      <div class="preview-table-wrap">
+        <table>
+          <thead><tr>${csvColunas.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+          <tbody>${prev.map(l=>`<tr>${csvColunas.map(c=>`<td>${l[c]??''}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>
+      </div>
+    `;
+    document.getElementById('btn-csv').disabled = false;
+    document.getElementById('csv-status').textContent = `${csvDados.length} linhas prontas para importação`;
+    document.getElementById('drop-zone').innerHTML = `<div class="icon">✅</div><div>${file.name}</div><div style="font-size:12px;color:var(--accent)">${csvDados.length} linhas carregadas</div>`;
+  };
+  reader.readAsText(file, enc);
+}
+
+function carregarColunasCsvNomes() {
+  const tabela = document.getElementById('csv-tabela').value;
+  return colunasInserir.length ? colunasInserir : [];
+}
+
+async function carregarColunasCsv() {
+  const schema = document.getElementById('csv-schema').value;
+  const tabela = document.getElementById('csv-tabela').value;
+  if (!schema || !tabela) return;
+  const r = await api('/api/colunas', { schema, tabela });
+  if (Array.isArray(r)) colunasInserir = r.map(c => c.column_name);
+}
+
+async function importarCsv() {
+  if (!csvDados.length) return showAlert('alert-csv-err', '❌ Carregue um arquivo CSV primeiro.');
+  const schema = document.getElementById('csv-schema').value;
+  const tabela = document.getElementById('csv-tabela').value;
+  const btn = document.getElementById('btn-csv');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Importando...';
+
+  let totalInseridos = 0;
+  let todosErros = [];
+  const LOTE = 500;
+  const cols = Object.keys(csvDados[0]);
+
+  for (let i = 0; i < csvDados.length; i += LOTE) {
+    const lote = csvDados.slice(i, i + LOTE);
+    const r = await api('/api/inserir', { schema, tabela, colunas: cols, linhas: lote });
+    if (r.erro) { showAlert('alert-csv-err', '❌ ' + r.erro); break; }
+    totalInseridos += r.inseridos || 0;
+    todosErros = todosErros.concat(r.erros || []);
+    btn.innerHTML = `<span class="spinner"></span> ${totalInseridos}/${csvDados.length}...`;
+    document.getElementById('csv-status').textContent = `${totalInseridos}/${csvDados.length} inseridos...`;
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '📤 Importar para o Banco';
+
+  if (todosErros.length === 0) {
+    showAlert('alert-csv-ok', `✅ ${totalInseridos} registros importados com sucesso!`);
+  } else {
+    showAlertHtml('alert-csv-err', `⚠️ ${totalInseridos} inseridos, ${todosErros.length} erros.`);
+  }
+}
+
+// ===== VISUALIZAR =====
+async function carregarDados() {
+  const schema = document.getElementById('vis-schema').value;
+  const tabela = document.getElementById('vis-tabela').value;
+  if (!schema || !tabela) return;
+  const wrap = document.getElementById('vis-table-wrap');
+  wrap.innerHTML = '<div class="empty-state"><span class="spinner"></span></div>';
+  const r = await api('/api/dados', { schema, tabela, pagina: paginaAtual, porPagina: 100 });
+  if (r.erro) { wrap.innerHTML = `<div class="empty-state">${r.erro}</div>`; return; }
+  totalRegistros = r.total;
+
+  const statsDiv = document.getElementById('vis-stats');
+  statsDiv.style.display = 'grid';
+  statsDiv.innerHTML = `
+    <div class="stat-card"><div class="stat-val">${r.total.toLocaleString('pt-BR')}</div><div class="stat-label">Total de registros</div></div>
+    <div class="stat-card"><div class="stat-val">${schema}</div><div class="stat-label">Schema</div></div>
+    <div class="stat-card"><div class="stat-val">${tabela}</div><div class="stat-label">Tabela</div></div>
+    <div class="stat-card"><div class="stat-val">${r.dados.length > 0 ? Object.keys(r.dados[0]).length : 0}</div><div class="stat-label">Colunas</div></div>
+  `;
+
+  if (!r.dados.length) {
+    wrap.innerHTML = '<div class="empty-state"><div class="big">📭</div>Nenhum dado encontrado</div>';
+    document.getElementById('vis-pagination').style.display = 'none';
+    return;
+  }
+
+  const cols = Object.keys(r.dados[0]);
+  wrap.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${r.dados.map(row=>`<tr>${cols.map(c=>`<td title="${row[c]??''}">${row[c]??'<span style="color:var(--text3)">null</span>'}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>
+  `;
+
+  const totalPags = Math.ceil(totalRegistros / 100);
+  document.getElementById('vis-pagination').style.display = 'flex';
+  document.getElementById('pag-info').textContent = `Página ${paginaAtual} de ${totalPags} (${totalRegistros.toLocaleString('pt-BR')} registros)`;
+  document.getElementById('btn-prev').disabled = paginaAtual <= 1;
+  document.getElementById('btn-next').disabled = paginaAtual >= totalPags;
+}
+
+function mudarPagina(dir) { paginaAtual += dir; carregarDados(); }
+
+// ===== INIT =====
+document.addEventListener('DOMContentLoaded', () => {
+  // Já começa na tela de conexão
+});
+</script>
+</body>
+</html>
